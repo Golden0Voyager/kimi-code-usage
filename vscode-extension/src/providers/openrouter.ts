@@ -116,7 +116,7 @@ export const openrouterProvider: ProviderAdapter = {
     }
     const keyData = (keyPayload?.data ?? {}) as Record<string, unknown>;
 
-    let creditsData: Record<string, unknown> | null;
+    let creditsData: Record<string, unknown> | null = null;
     let creditsError: Error | null = null;
     try {
       const creditsPayload = (await getJson(`${base}/credits`, apiKey)) as Record<string, unknown> | null;
