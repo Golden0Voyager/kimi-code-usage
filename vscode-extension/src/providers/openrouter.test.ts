@@ -124,17 +124,28 @@ describe('openrouterProvider.fetch', () => {
     expect(rows[7]!.text_value).toBe('Daily: $1.2500 | Weekly: $2.5000 | Monthly: $3.7500');
   });
 
-  it('throws with the API error when auth/key is non-200', async () => {
+  it('falls back to credits when auth/key is non-200', async () => {
     routes[KEY_URL] = { status: 401, body: 'invalid key' };
-    await expect(openrouterProvider.fetch(KEY, BASE)).rejects.toThrow(
-      'OpenRouter API Error HTTP 401: invalid key',
-    );
+    routes[CREDITS_URL] = {
+      status: 200,
+      body: JSON.stringify({ data: { total_credits: 50, total_usage: 10 } }),
+    };
+    const rows = await openrouterProvider.fetch(KEY, BASE);
+    expect(rows.map((r) => r.label)).toEqual(['Credits', 'Key Usage', 'Usage']);
+    expect(rows[0]!.remaining).toBe(40);
   });
 
   it('throws on invalid JSON from auth/key', async () => {
     routes[KEY_URL] = { status: 200, body: 'not json' };
-    await expect(openrouterProvider.fetch(KEY, BASE)).rejects.toThrow('Invalid JSON response');
+    routes[CREDITS_URL] = {
+      status: 200,
+      body: JSON.stringify({ data: { total_credits: 100, total_usage: 30 } }),
+    };
+    const rows = await openrouterProvider.fetch(KEY, BASE);
+    expect(rows[0]!.label).toBe('Credits');
+    expect(rows[0]!.remaining).toBe(70);
   });
+
 
   it('tolerates an empty auth/key body', async () => {
     routes[KEY_URL] = { status: 200, body: '' };

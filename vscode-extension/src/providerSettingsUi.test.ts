@@ -32,6 +32,11 @@ const OPENROUTER_PICK = { label: 'OpenRouter', providerId: 'openrouter' as const
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(readProviderSettings).mockReturnValue({
+    enabled: false,
+    apiKey: '',
+    baseUrl: 'https://openrouter.ai/api',
+  } as never);
 });
 
 afterEach(() => {
@@ -119,6 +124,22 @@ describe('configureProviders', () => {
 
     expect(vscode.window.showInputBox).toHaveBeenCalledWith(
       expect.objectContaining({ password: true, placeHolder: 'sk-…' }),
+    );
+  });
+
+  it('shows leave-empty placeholder when key already exists', async () => {
+    vi.mocked(readProviderSettings).mockReturnValue({
+      enabled: true,
+      apiKey: 'sk-existing',
+      baseUrl: 'https://openrouter.ai/api',
+    } as never);
+    vi.mocked(vscode.window.showQuickPick).mockResolvedValue(OPENROUTER_PICK as never);
+    vi.mocked(vscode.window.showInputBox).mockResolvedValueOnce('').mockResolvedValueOnce('');
+
+    await configureProviders();
+
+    expect(vscode.window.showInputBox).toHaveBeenCalledWith(
+      expect.objectContaining({ password: true, placeHolder: 'Leave empty to keep current key' }),
     );
   });
 

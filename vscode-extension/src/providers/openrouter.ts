@@ -106,10 +106,18 @@ export const openrouterProvider: ProviderAdapter = {
   spec: SPEC,
   async fetch(apiKey: string, baseUrl: string): Promise<UsageItem[]> {
     const base = baseUrlV1(baseUrl);
-    const keyPayload = (await getJson(`${base}/auth/key`, apiKey)) as Record<string, unknown> | null;
+    let keyPayload: Record<string, unknown> | null = null;
+    let keyError: Error | null = null;
+    try {
+      const resp = await getJson(`${base}/auth/key`, apiKey);
+      keyPayload = (resp ?? {}) as Record<string, unknown>;
+    } catch (err) {
+      keyError = err instanceof Error ? err : new Error(String(err));
+    }
     const keyData = (keyPayload?.data ?? {}) as Record<string, unknown>;
 
     let creditsData: Record<string, unknown> | null;
+    let creditsError: Error | null = null;
     try {
       const creditsPayload = (await getJson(`${base}/credits`, apiKey)) as Record<string, unknown> | null;
       const data = creditsPayload?.data;
@@ -117,8 +125,13 @@ export const openrouterProvider: ProviderAdapter = {
         data != null && typeof data === 'object' && !Array.isArray(data)
           ? (data as Record<string, unknown>)
           : null;
-    } catch {
-      creditsData = null; // credits is optional; ignore failures like the Python port
+    } catch (err) {
+      creditsError = err instanceof Error ? err : new Error(String(err));
+    }
+
+    // Both endpoints failed → propagate the first error
+    if (keyError && creditsError) {
+      throw keyError;
     }
 
     const res: UsageItem[] = [];

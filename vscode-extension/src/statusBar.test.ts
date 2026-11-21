@@ -1206,6 +1206,7 @@ describe('multi-provider refresh', () => {
     vi.mocked(enabledProviders).mockReturnValue(['openrouter']);
     vi.mocked(readProviderSettings).mockReturnValue(OR_SETTINGS as never);
     orRoutes[OR_KEY_URL] = { status: 500, body: 'broken' };
+    orRoutes[OR_CREDITS_URL] = { status: 500, body: 'broken' };
 
     createStatusBarItem();
     await refresh();
@@ -1244,6 +1245,7 @@ describe('multi-provider refresh', () => {
           ? OR_SETTINGS
           : { enabled: true, apiKey: '', baseUrl: 'https://api.kimi.com/coding/v1' }) as never);
       orRoutes[OR_KEY_URL] = { status: 500, body: 'broken' };
+      orRoutes[OR_CREDITS_URL] = { status: 500, body: 'broken' };
 
       createStatusBarItem();
       await refresh();
@@ -1387,16 +1389,20 @@ describe('showDetails live fetch and secondary edges', () => {
     expect(https.get).not.toHaveBeenCalled();
   });
 
-  it('shows the auth-failed presentation for an openrouter 401 primary', async () => {
+  it('falls back to credits when openrouter auth/key returns 401', async () => {
     vi.mocked(readPrimaryProvider).mockReturnValue('openrouter');
     vi.mocked(enabledProviders).mockReturnValue(['openrouter']);
     vi.mocked(readProviderSettings).mockReturnValue(OR_SETTINGS as never);
     orRoutes[OR_KEY_URL] = { status: 401, body: 'invalid key' };
+    orRoutes[OR_CREDITS_URL] = {
+      status: 200,
+      body: JSON.stringify({ data: { total_credits: 50, total_usage: 10 } }),
+    };
 
     createStatusBarItem();
     await refresh();
     const item = getStatusBarItem()!;
-    expect(item.text).toBe('$(lock) Auth Failed Short');
-    expect(vscode.ThemeColor).toHaveBeenCalledWith('statusBarItem.errorBackground');
+    expect(item.text).toContain('OpenRouter');
+    expect(item.text).toContain('$40');
   });
 });
