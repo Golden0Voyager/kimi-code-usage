@@ -6,6 +6,15 @@ extension has its own changelog: [`vscode-extension/CHANGELOG.md`](vscode-extens
 This file starts at 0.2.0; earlier releases are recorded by the `v0.1.0`–`v0.1.6`
 git tags.
 
+## [0.2.2] — 2026-11-21
+
+### Fixed
+
+- **OpenRouter:** `/auth/key` 对非管理密钥返回 401 时，自动 fallback 到 `/credits`，
+  普通 key 也能显示用量；两个端点都失败时才抛异常。
+- **Configure Providers:** 不再预填现有 key 明文，改为 placeholder 提示
+  `Leave empty to keep current key`，留空保持原 key。
+
 ## [0.2.1] — 2026-11-20
 
 The headline change is the VS Code extension gaining **multi-provider support**:

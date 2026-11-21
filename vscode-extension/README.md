@@ -189,12 +189,22 @@ In the vastness of the code universe, your creative flow shouldn't be pulled dow
 
 完整历史见 [CHANGELOG.md](CHANGELOG.md) · Full history: [CHANGELOG.md](CHANGELOG.md)
 
-**v0.2.1** — *Multi-Provider & Coverage Harness*（最新 / latest）
+**v0.2.2** — *OpenRouter Fallback & Key Security*（最新 / latest）
+- 🔑 **OpenRouter `/auth/key` 401 fallback**：普通 API key 对非管理端点返回 401 时，
+  自动 fallback 到 `/credits`，普通 key 也能显示用量
+- 🔒 **密钥输入安全**：`Configure Providers` 不再预填现有 key 明文，改为 placeholder
+  提示 `Leave empty to keep current key`；`password: true` 确保输入以 `***` 显示
+
+<details>
+<summary>v0.2.1 — <em>Multi-Provider &amp; Coverage Harness</em></summary>
+
 - 🔌 **多 Provider 支持**：除 Kimi 外新增 OpenRouter / Anthropic / OpenAI，通过命令面板
   `Kimi Code Usage: Configure Providers` 交互式粘贴密钥即可启用；状态栏由
   `kimiCodeUsage.primaryProvider` 决定主显示，其余 provider 聚合在详情面板
 - 🆓 OpenRouter 免费模型日限额行（`Free Models`，按 UTC 日重置），与 CLI 同款
 - 🧪 覆盖率门禁：CI 强制执行 100% 语句 / 分支 / 函数 / 行覆盖率，回归会直接失败
+
+</details>
 
 <details>
 <summary>v0.2.0 — <em>Extra Usage &amp; Provider Rows</em></summary>
@@ -204,7 +214,6 @@ In the vastness of the code universe, your creative flow shouldn't be pulled dow
 - 🌍 新增文案覆盖全部 10 种语言；详情面板如实显示字面值行
 
 </details>
-
 ---
 
 ### 👨‍🚀 About the Commander | 关于指令长

@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.2 — *OpenRouter Fallback & Key Security*
+
+### 修复 / Fixed
+
+- 🔑 **OpenRouter `/auth/key` 401 fallback**：普通 API key 对非管理端点返回 401 时，
+  自动 fallback 到 `/credits` 获取额度信息；两个端点都失败时才抛异常。
+- 🔒 **密钥输入安全**：`Configure Providers` 不再预填现有 key 明文，改为 placeholder
+  提示 `Leave empty to keep current key`；`password: true` 确保输入以 `***` 显示。
+
 ## v0.2.1 — *Multi-Provider & Coverage Harness*
 
 ### 新增 / Added
