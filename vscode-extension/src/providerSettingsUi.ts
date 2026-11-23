@@ -51,7 +51,9 @@ export async function configureProviders(): Promise<void> {
   const key = await vscode.window.showInputBox({
     password: true,
     prompt: t('Paste {0} API key', chosen.label),
-    placeHolder: readProviderSettings(cfg, chosen.providerId).apiKey ? t('Leave empty to keep current key') : 'sk-…',
+    placeHolder: readProviderSettings(cfg, chosen.providerId).apiKey
+      ? t('Leave empty to keep current key')
+      : 'sk-…',
   });
   if (key === undefined) return; // Esc cancelled; keep existing settings
 
