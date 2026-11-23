@@ -180,6 +180,7 @@ def _get_localized_label(label: str, lang_zh: bool = IS_ZH) -> str:
         translations = {
             "Credits": "额度",
             "Key Name": "密钥名称",
+            "Key Usage": "密钥用量",
             "Rate Limit": "速率限制",
             "Usage": "周期已用",
             "周期已用": "周期已用",
