@@ -146,11 +146,39 @@ describe('openrouterProvider.fetch', () => {
     expect(rows[0]!.remaining).toBe(70);
   });
 
-
   it('tolerates an empty auth/key body', async () => {
     routes[KEY_URL] = { status: 200, body: '' };
     const rows = await openrouterProvider.fetch(KEY, BASE);
     expect(rows[0]!.text_value).toBe('$0.00 used');
+  });
+
+  it('falls back to credits when auth/key throws a non-Error value', async () => {
+    vi.mocked(https.get).mockImplementation((url: unknown, _opts: unknown, cb: (r: unknown) => void) => {
+      if (String(url) === KEY_URL) {
+        // Simulate a non-Error rejection from the underlying layer
+        return {
+          on: vi.fn((event: string, fn: (e?: unknown) => void) => {
+            if (event === 'error') fn('boom');
+          }),
+          destroy: vi.fn(),
+        } as unknown as ReturnType<typeof https.get>;
+      }
+      const r = routes[String(url)]!;
+      cb({
+        statusCode: r.status,
+        on: (event: string, fn: (chunk?: string) => void) => {
+          if (event === 'data') fn(r.body);
+          if (event === 'end') fn();
+        },
+      });
+      return { on: vi.fn(), destroy: vi.fn() } as unknown as ReturnType<typeof https.get>;
+    });
+    routes[CREDITS_URL] = {
+      status: 200,
+      body: JSON.stringify({ data: { total_credits: 50, total_usage: 10 } }),
+    };
+    const rows = await openrouterProvider.fetch(KEY, BASE);
+    expect(rows.map((r) => r.label)).toEqual(['Credits', 'Key Usage', 'Usage']);
   });
 
   it('falls back to a single Credits row when credits is non-200', async () => {
