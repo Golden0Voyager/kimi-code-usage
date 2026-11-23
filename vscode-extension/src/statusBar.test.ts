@@ -1405,4 +1405,18 @@ describe('showDetails live fetch and secondary edges', () => {
     expect(item.text).toContain('OpenRouter');
     expect(item.text).toContain('$40');
   });
+
+  it('shows error presentation when openrouter fetch fails with auth error', async () => {
+    vi.mocked(readPrimaryProvider).mockReturnValue('openrouter');
+    vi.mocked(enabledProviders).mockReturnValue(['openrouter']);
+    vi.mocked(readProviderSettings).mockReturnValue(OR_SETTINGS as never);
+    orRoutes[OR_KEY_URL] = { status: 401, body: 'invalid key' };
+    orRoutes[OR_CREDITS_URL] = { status: 403, body: 'forbidden' };
+
+    createStatusBarItem();
+    await refresh();
+    const item = getStatusBarItem()!;
+    expect(item.text).toBe('$(lock) Auth Failed Short');
+    expect(item.backgroundColor).toBeDefined();
+  });
 });
