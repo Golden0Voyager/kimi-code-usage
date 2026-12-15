@@ -5,6 +5,11 @@
 Git 规范（一文件一 commit、conventional commits、PR 合入、合并后删分支）沿用
 `/Code/AGENTS.md`，此处只写本项目特例。
 
+PyPI 相关发版参照 `/Users/hainingyu/Code/docs/infra/github-actions/release-pipeline-standard.md`
+（2026-12-15 更新）。本文档 §3 的手工 `uv publish` + token 与规范铁律 1/4（tag 唯一触发、
+OIDC 无长期凭据）不一致，迁移到 tag 驱动的流水线时按该规范执行；VS Code 扩展（VSCE）
+发布不在该规范范围内，继续按本文档。
+
 ## 发布流程
 
 ### 1. 前置条件
