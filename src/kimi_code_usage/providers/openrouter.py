@@ -22,6 +22,13 @@ def _get_lang() -> bool:
     return "zh" in os.getenv("LANG", "en").lower()
 
 
+def _quota_bar(remaining: float, limit: float, cells: int = 10) -> str:
+    """ASCII bar filled by the *remaining* share of a quota (it drains as used)."""
+    ratio = remaining / limit if limit > 0 else 0.0
+    filled = max(0, min(cells, round(ratio * cells)))
+    return "█" * filled + "·" * (cells - filled)
+
+
 def _build_activity(items: list[dict]) -> tuple[ActivityTotals, list[ModelUsage]]:
     totals = ActivityTotals()
     by_model: dict[str, ModelUsage] = {}
@@ -241,11 +248,14 @@ async def fetch_openrouter_usage(api_key: str, base_url: str, management_key: st
             free_remaining = free_daily.get("remaining")
             if not isinstance(free_remaining, (int, float)):
                 free_remaining = max(0, free_limit - free_used)
+            # The bar shows what is *left*, matching the text: it drains as the
+            # daily allowance is spent.
+            free_bar = _quota_bar(free_remaining, free_limit)
             if is_zh:
-                free_text = f"今日剩余 {int(free_remaining)}/{int(free_limit)} 次（UTC 0 点重置）"
+                free_text = f"{free_bar} 今日剩余 {int(free_remaining)}/{int(free_limit)} 次（UTC 0 点重置）"
                 free_label = "免费模型"
             else:
-                free_text = f"{int(free_remaining)}/{int(free_limit)} free requests left today (resets at UTC 0)"
+                free_text = f"{free_bar} {int(free_remaining)}/{int(free_limit)} free requests left today (resets at UTC 0)"
                 free_label = "Free Models"
             res.append(ProviderUsage(
                 provider="openrouter",
