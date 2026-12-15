@@ -6,6 +6,20 @@ extension has its own changelog: [`vscode-extension/CHANGELOG.md`](vscode-extens
 This file starts at 0.2.0; earlier releases are recorded by the `v0.1.0`–`v0.1.6`
 git tags.
 
+## [0.2.3] — 2026-12-15
+
+### Added
+
+- **OpenRouter 免费模型日限额进度条**：`Free Models` / `免费模型` 行前加 10 格
+  ASCII 条（`█`/`·`），按剩余比例填充，随消耗变短；MCP `get_usage` 与 CLI
+  输出一致。零限额显示空条，不再有除零风险。
+
+### Changed
+
+- **发布流水线**：PyPI 发布改为 tag 驱动（`.github/workflows/release.yml`）：
+  push `v*` tag 后自动 build → 无锁冒烟 → PyPI Trusted Publishing（OIDC）→
+  GitHub Release → 反装验证；不再需要长期 token。
+
 ## [0.2.2] — 2026-11-21
 
 ### Fixed
