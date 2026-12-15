@@ -1,0 +1,140 @@
+name: Release
+
+# Tag-driven release pipeline, per
+# /Users/hainingyu/Code/docs/infra/github-actions/release-pipeline-standard.md:
+# one tag = one pipeline = one build = staged promotion.
+# The VS Code extension is NOT published here; it stays manual (see AGENTS.md).
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}   # same tag never runs twice concurrently
+  cancel-in-progress: false
+
+permissions:
+  contents: read      # top level read only; write scopes are per job
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Assert tag matches package metadata
+        # Version guard first: a mismatched tag fails before anything is built.
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          python3 - "$v" <<'PY'
+          import pathlib, sys, tomllib
+          v = sys.argv[1]
+          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]
+          assert project["version"] == v, f"pyproject: {project['version']} != tag {v}"
+          lock = tomllib.loads(pathlib.Path("uv.lock").read_text())
+          own = [p for p in lock["package"] if p["name"] == project["name"]]
+          assert len(own) == 1, own
+          assert own[0]["version"] == v, f"uv.lock: {own[0]['version']} != tag {v}"
+          print(f"tag and metadata agree on {v}")
+          PY
+
+      - run: uv build                        # the only build in the pipeline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/*
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # checkout must come first: it runs `git clean -ffdx`, which would
+      # delete an artifact downloaded before it.
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Set up Python
+        run: uv python install 3.12
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Install the wheel without the lock and handshake over MCP
+        run: |
+          python3 scripts/smoke_wheel_install.py \
+            --dist dist --python 3.12 --expected-version "${GITHUB_REF_NAME#v}"
+
+  publish-pypi:
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi                       # bound on PyPI's side; may require review
+    permissions:
+      id-token: write                       # OIDC only; no token secret
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true               # a retry after a partial upload resumes
+
+  release:
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write                       # only this job writes a Release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Create the GitHub Release
+        # Idempotent: on a retry the Release may already exist.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "release ${GITHUB_REF_NAME} already exists; keeping it"
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/* --verify-tag --generate-notes
+          fi
+
+  verify:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7          # avoids the setup-uv cache warning
+      - uses: astral-sh/setup-uv@v7
+      - name: Reinstall from PyPI and check metadata
+        # Asserts what a user actually installs, not the repo checkout.
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          uv venv /tmp/verify
+          for attempt in 1 2 3 4 5; do
+            if uv pip install --python /tmp/verify/bin/python --refresh "kimi-code-usage==$v"; then
+              break
+            fi
+            if [ "$attempt" = 5 ]; then
+              exit 1
+            fi
+            echo "PyPI index not updated yet (attempt $attempt); retrying"
+            sleep 15
+          done
+          /tmp/verify/bin/python - "$v" <<'PY'
+          import importlib.metadata as m, sys
+          installed = m.version("kimi-code-usage")
+          assert installed == sys.argv[1], f"{installed} != {sys.argv[1]}"
+          print("installed from PyPI:", installed)
+          PY

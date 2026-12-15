@@ -5,10 +5,10 @@
 Git 规范（一文件一 commit、conventional commits、PR 合入、合并后删分支）沿用
 `/Code/AGENTS.md`，此处只写本项目特例。
 
-PyPI 相关发版参照 `/Users/hainingyu/Code/docs/infra/github-actions/release-pipeline-standard.md`
-（2026-12-15 更新）。本文档 §3 的手工 `uv publish` + token 与规范铁律 1/4（tag 唯一触发、
-OIDC 无长期凭据）不一致，迁移到 tag 驱动的流水线时按该规范执行；VS Code 扩展（VSCE）
-发布不在该规范范围内，继续按本文档。
+PyPI 发版已迁移到 tag 驱动的流水线（`.github/workflows/release.yml`），遵循
+`/Users/hainingyu/Code/docs/infra/github-actions/release-pipeline-standard.md`
+（2026-12-15 更新）：push `v*` tag 后自动 build → 无锁冒烟 → PyPI（OIDC）→
+GitHub Release → 反装验证。VS Code 扩展（VSCE）发布不在该规范范围内，继续按本文档手工执行。
 
 ## 发布流程
 
@@ -23,12 +23,32 @@ OIDC 无长期凭据）不一致，迁移到 tag 驱动的流水线时按该规�
 `uv.lock` 会记录项目自身版本，而 CI 用 `uv export --frozen` 审计，不同步会直接失败。
 只需改版本行，不必整份重新锁定：`uv lock --check` 应仍然通过。
 
+tag 必须打在 **PR 合并后的 `main`** 上，用附注 tag：
+
 ```bash
-git tag vX.Y.Z
+git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z      # 只推这一个 tag；不要用 --tags，那会推掉所有本地 tag
 ```
 
-### 3. PyPI
+推送即触发发布；tag 与 `pyproject.toml` / `uv.lock` 的版本不一致时，流水线在
+`build` 的版本守卫处直接失败，什么都不会发出去。
+
+### 3. PyPI（自动）
+
+push tag 即触发 `.github/workflows/release.yml`：
+
+1. `build`：断言 tag 与 `pyproject.toml` / `uv.lock` 一致，`uv build`（全流程唯一一次构建）；
+2. `smoke`：把该 wheel 装进干净 venv（**不走 lock**），做 MCP 握手 + CLI `--help`；
+3. `publish-pypi`：PyPI Trusted Publishing（OIDC，无 token），`skip-existing` 允许失败续传；
+4. `release`：建 GitHub Release（幂等，附 dist 产物）；
+5. `verify`：从公开 PyPI 反装同版本并校验元数据。
+
+PyPI Trusted Publisher 已绑定：project `kimi-code-usage`、owner `Golden0Voyager`、
+repo `kimi-code-usage`、workflow `release.yml`、environment `pypi`。
+
+**不要再手工 `uv publish`**；本地也不应保留 `~/.pypirc` / `UV_PUBLISH_TOKEN`。
+
+应急（只在流水线不可用时手工发）：
 
 ```bash
 rm -f dist/kimi_code_usage-*    # uv build 不清旧文件，残留会被一起上传
@@ -53,6 +73,8 @@ npx vsce publish --packagePath kimi-code-usage-<version>.vsix -p "$VSCE_PAT"
 版本不是失败。
 
 ### 5. 验证
+
+流水线里的 `verify` 会自动反装校验；手工复查：
 
 ```bash
 # PyPI
@@ -97,6 +119,7 @@ Python 侧：
 - 全部：`uv run pytest`
 - 覆盖率：`uv run pytest --cov --cov-report=term-missing tests/`，再跑 `uv run coverage report`
 - 阈值唯一来源是 `pyproject.toml` 的 `fail_under`（当前 85），实测 100%
+- 发布冒烟（需先 `uv build`）：`python3 scripts/smoke_wheel_install.py --dist dist --expected-version <version>`
 
 扩展侧（`vscode-extension/`）：
 
