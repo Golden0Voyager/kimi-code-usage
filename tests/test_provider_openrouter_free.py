@@ -80,7 +80,7 @@ async def test_free_models_row_en(monkeypatch):
     )
     row = next(r for r in res if r.label == "Free Models")
     assert row.unit == "text"
-    assert row.text_value == "679/1000 free requests left today (resets at UTC 0)"
+    assert row.text_value == "███████··· 679/1000 free requests left today (resets at UTC 0)"
 
 
 async def test_free_models_row_zh(monkeypatch):
@@ -89,14 +89,14 @@ async def test_free_models_row_zh(monkeypatch):
         monkeypatch, _handler_with_free_quota({"used": 321, "limit": 1000, "remaining": 679})
     )
     row = next(r for r in res if r.label == "免费模型")
-    assert row.text_value == "今日剩余 679/1000 次（UTC 0 点重置）"
+    assert row.text_value == "███████··· 今日剩余 679/1000 次（UTC 0 点重置）"
 
 
 async def test_free_models_remaining_computed_when_absent(monkeypatch):
     monkeypatch.setenv("LANG", "en")
     res = await _run_fetch(monkeypatch, _handler_with_free_quota({"used": 40, "limit": 50}))
     row = next(r for r in res if r.label == "Free Models")
-    assert row.text_value == "10/50 free requests left today (resets at UTC 0)"
+    assert row.text_value == "██········ 10/50 free requests left today (resets at UTC 0)"
 
 
 async def test_free_models_remaining_clamped_at_zero(monkeypatch):
@@ -105,7 +105,23 @@ async def test_free_models_remaining_clamped_at_zero(monkeypatch):
         monkeypatch, _handler_with_free_quota({"used": 1008, "limit": 1000})
     )
     row = next(r for r in res if r.label == "Free Models")
-    assert row.text_value == "0/1000 free requests left today (resets at UTC 0)"
+    assert row.text_value == "·········· 0/1000 free requests left today (resets at UTC 0)"
+
+
+async def test_free_models_bar_full_when_untouched(monkeypatch):
+    monkeypatch.setenv("LANG", "en")
+    res = await _run_fetch(
+        monkeypatch, _handler_with_free_quota({"used": 0, "limit": 1000, "remaining": 1000})
+    )
+    row = next(r for r in res if r.label == "Free Models")
+    assert row.text_value == "██████████ 1000/1000 free requests left today (resets at UTC 0)"
+
+
+async def test_free_models_zero_limit_does_not_crash(monkeypatch):
+    monkeypatch.setenv("LANG", "en")
+    res = await _run_fetch(monkeypatch, _handler_with_free_quota({"used": 0, "limit": 0}))
+    row = next(r for r in res if r.label == "Free Models")
+    assert row.text_value == "·········· 0/0 free requests left today (resets at UTC 0)"
 
 
 @pytest.mark.parametrize(
